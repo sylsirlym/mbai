@@ -14,6 +14,7 @@ A family tree service built for polygamous households and woman-to-woman marriag
 ```
 api/   NestJS + Postgres (raw SQL, recursive queries). Rules live in src/family/family.service.ts
 web/   React + Vite
+web/vercel.json     Vercel: forwards /api to the API project
 Dockerfile          one image: the API also serves the built web app
 docker-compose.yml  local Postgres + app
 render.yaml         Render blueprint (app + managed Postgres)
@@ -50,6 +51,29 @@ cd api && TEST_DATABASE_URL=postgres://localhost:5432/mbai_test npm test
 
 The tests cover every marriage rule: household creation, sponsor chains, widows, ended houses, the death-date check, restricted fathers, add parents, cycle prevention, duplicate matching and merging, and access roles.
 
+## Deploy to Vercel (free: Hobby plan + Neon free plan)
+
+Mbai is two Vercel projects from this one repo. People only use the web project's link; it forwards `/api/*` to the API project.
+
+**1. API project**
+1. vercel.com → **Add New → Project** → import `sylsirlym/mbai`.
+2. Name it **`mbai-api`**. Set **Root Directory** to `api`. Vercel detects NestJS; leave build settings as they are.
+3. Under **Environment Variables**, add `JWT_SECRET` with a long random value (for example the output of `openssl rand -hex 32`).
+4. Deploy. The first deploy fails because there is no database yet; that is expected.
+5. In the project, open **Storage → Create Database → Neon** (free plan) and connect it to this project for all environments. This adds `DATABASE_URL`.
+6. **Deployments → Redeploy**. Check `https://mbai-api.vercel.app/api/health` returns `{"ok":true}`. Migrations run automatically on first start.
+
+**2. Web project**
+1. **Add New → Project** → import the same repo again.
+2. Name it **`mbai`**. Set **Root Directory** to `web`. Vercel detects Vite.
+3. Deploy, then open the link and create your account.
+
+If Vercel gave the API project a different address than `mbai-api.vercel.app`, change the first rewrite in `web/vercel.json` to that address and push.
+
+Every push to `main` redeploys both projects. Optional: in each project's **Settings → Git → Ignored Build Step**, use `git diff --quiet HEAD^ HEAD -- .` so a project only rebuilds when its own folder changed.
+
+Demo data on the deployed database: on your computer, run `DATABASE_URL="<the Neon connection string>" npm run seed:dev` inside `api/`.
+
 ## Deploy to Render
 
 1. Push this repo to GitHub.
@@ -66,6 +90,7 @@ Environment variables:
 | `JWT_SECRET` | Signs login tokens. Required in production |
 | `DATABASE_SSL` | Set to `true` if your Postgres needs SSL from outside its network |
 | `MIGRATE_ON_START` | Set to `false` to run `npm run migrate` yourself instead |
+| `DB_POOL_MAX` | Connections per instance (default 10, or 3 on Vercel) |
 | `CORS_ORIGIN` | Only needed if the web app is hosted separately |
 
 ## Access

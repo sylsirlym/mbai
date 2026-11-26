@@ -9,9 +9,14 @@ export class DbService implements OnModuleDestroy {
   readonly pool: Pool;
 
   constructor() {
+    // On Vercel many short-lived instances may run at once, so each keeps a small pool
+    // and lets idle connections go quickly. Use the database's pooled connection string there.
+    const serverless = !!process.env.VERCEL;
     this.pool = new Pool({
       connectionString: process.env.DATABASE_URL,
       ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      max: Number(process.env.DB_POOL_MAX ?? (serverless ? 3 : 10)),
+      idleTimeoutMillis: serverless ? 5_000 : 30_000,
     });
   }
 

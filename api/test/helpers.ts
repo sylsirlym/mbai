@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createApp } from '../src/main';
+import { createApp } from '../src/create-app';
 import { DbService } from '../src/db/db.service';
 
 export async function setup() {
