@@ -5,11 +5,12 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 
-/** Builds the app without starting it, so tests and the server share one setup. */
-export async function createApp() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: process.env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'],
-  });
+export const appOptions = {
+  logger: process.env.NODE_ENV === 'test' ? (false as const) : (['error', 'warn', 'log'] as ('error' | 'warn' | 'log')[]),
+};
+
+/** Shared setup for the server (main.ts) and the tests. */
+export function configureApp(app: NestExpressApplication) {
   app.setGlobalPrefix('api');
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true });
 
@@ -23,4 +24,9 @@ export async function createApp() {
     });
   }
   return app;
+}
+
+/** Builds the app without starting it (used by the tests). */
+export async function createApp() {
+  return configureApp(await NestFactory.create<NestExpressApplication>(AppModule, appOptions));
 }
