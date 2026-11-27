@@ -4,6 +4,7 @@ import { api, fullName, initials, lifespan, type Household, type HouseholdSummar
 import { useAuth } from './auth'
 import { AddChildModal, AddParentsModal, EndMarriageModal, flattenHouses, MembersModal, RecordMarriageModal, StartLineModal } from './modals'
 import { ErrorBox, LockIcon, Logo, Modal, PersonFields, PersonPicker, useAction } from './ui'
+import { FamilyTree } from './FamilyTree'
 
 export default function App() {
   const { user, loading } = useAuth()
@@ -222,6 +223,10 @@ function HouseholdPage() {
   const [sel, setSel] = useState<Selection>(null)
   const [modal, setModal] = useState<{ kind: 'marry'; sponsor?: string } | { kind: 'child'; houseId?: string } | { kind: 'end'; house: HouseNode } | { kind: 'parents' } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [view, setView] = useState<'tree' | 'houses'>(() => {
+    try { return localStorage.getItem('mbai.view') === 'houses' ? 'houses' : 'tree' } catch { return 'tree' }
+  })
+  const pickView = (v: 'tree' | 'houses') => { setView(v); try { localStorage.setItem('mbai.view', v) } catch { /* ignore */ } }
 
   const load = useCallback(() => api<Household>('GET', `/households/${householdId}`).then(setHh).catch((e) => setError(e.message)), [householdId])
   useEffect(() => { setHh(null); setSel(null); load() }, [load])
@@ -252,33 +257,44 @@ function HouseholdPage() {
           )}
         </div>
 
-        <div className="legend">
-          <span><span style={{ width: 28, borderTop: '2px solid var(--line)' }} />Marriage to household head</span>
-          <span><span style={{ width: 28, borderTop: '2px dashed var(--w2w)' }} />Woman-to-woman marriage</span>
-          <span><span style={{ width: 28, borderTop: '2px solid var(--secondary)' }} />Child of the house</span>
-          <span><span style={{ width: 14, height: 14, borderRadius: 4, border: '1px dashed var(--line)', background: 'var(--bg)' }} />Ended</span>
-        </div>
-
-        <div className="tree-scroll">
-          <div className="tree">
-            <button className="head-card" onClick={() => setSel({ kind: 'head' })} style={sel?.kind === 'head' ? { boxShadow: '0 0 0 3px var(--accent)' } : undefined}>
-              <span className="avatar on-dark" style={{ width: 48, height: 48, borderRadius: 24 }}>{initials(fullName(hh.head))}</span>
-              <span className="stack" style={{ gap: 2 }}>
-                <span className="eyebrow">Head of household</span>
-                <strong style={{ fontSize: 17 }}>{fullName(hh.head)}</strong>
-                <span className="small">{lifespan(hh.head)}</span>
-              </span>
-            </button>
-            {hh.houses.length > 0 && <div className="stub" />}
-            <div className="branch">
-              {hh.houses.map((h) => (
-                <section key={h.id} className="col" aria-label={`House ${h.label}`}>
-                  <HouseCard house={h} treeId={tree.id} selectedId={sel?.kind === 'house' ? sel.id : undefined} onSelect={(id) => setSel({ kind: 'house', id })} />
-                </section>
-              ))}
-            </div>
+        <div className="row" style={{ justifyContent: 'space-between', marginTop: 18 }}>
+          <div className="view-tabs" role="tablist" aria-label="View">
+            <button role="tab" aria-selected={view === 'tree'} onClick={() => pickView('tree')}>Family tree</button>
+            <button role="tab" aria-selected={view === 'houses'} onClick={() => pickView('houses')}>Houses</button>
+          </div>
+          <div className="legend" style={{ margin: 0 }}>
+            <span><span style={{ width: 28, borderTop: '2px solid var(--line)' }} />Marriage to household head</span>
+            <span><span style={{ width: 28, borderTop: '2px dashed var(--w2w)' }} />Woman-to-woman marriage</span>
+            <span><span style={{ width: 28, borderTop: '2px solid var(--secondary)' }} />Child</span>
+            <span><span style={{ width: 14, height: 14, borderRadius: 4, border: '1px dashed var(--line)', background: 'var(--bg)' }} />Ended</span>
           </div>
         </div>
+
+        {view === 'tree' ? (
+          <FamilyTree household={hh} treeId={tree.id} headSelected={sel?.kind === 'head'} selectedId={sel?.kind === 'house' ? sel.id : undefined}
+            onSelectHead={() => setSel({ kind: 'head' })} onSelectHouse={(id) => setSel({ kind: 'house', id })} />
+        ) : (
+        <div className="tree-scroll">
+            <div className="tree">
+              <button className="head-card" onClick={() => setSel({ kind: 'head' })} style={sel?.kind === 'head' ? { boxShadow: '0 0 0 3px var(--accent)' } : undefined}>
+                <span className="avatar on-dark" style={{ width: 48, height: 48, borderRadius: 24 }}>{initials(fullName(hh.head))}</span>
+                <span className="stack" style={{ gap: 2 }}>
+                  <span className="eyebrow">Head of household</span>
+                  <strong style={{ fontSize: 17 }}>{fullName(hh.head)}</strong>
+                  <span className="small">{lifespan(hh.head)}</span>
+                </span>
+              </button>
+              {hh.houses.length > 0 && <div className="stub" />}
+              <div className="branch">
+                {hh.houses.map((h) => (
+                  <section key={h.id} className="col" aria-label={`House ${h.label}`}>
+                    <HouseCard house={h} treeId={tree.id} selectedId={sel?.kind === 'house' ? sel.id : undefined} onSelect={(id) => setSel({ kind: 'house', id })} />
+                  </section>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       <aside className="aside" aria-label="Selection">
